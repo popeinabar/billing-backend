@@ -9,7 +9,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-import com.wifibillingmanager.common.SequenceGeneratorService;
 import com.wifibillingmanager.invoice.AmountType;
 import com.wifibillingmanager.invoice.Invoice;
 import com.wifibillingmanager.invoice.InvoiceRepository;
@@ -29,8 +28,7 @@ class CustomerServiceTest {
         });
         CustomerService customerService = new CustomerService(
                 customerRepository,
-                invoiceRepository((proxy, method, args) -> defaultValue(method.getReturnType())),
-                new SequenceGeneratorService(null)
+                invoiceRepository((proxy, method, args) -> defaultValue(method.getReturnType()))
         );
 
         List<CustomerAutocompleteResponse> responses = customerService.searchCustomerAutocomplete("test");
@@ -62,8 +60,7 @@ class CustomerServiceTest {
         });
         CustomerService customerService = new CustomerService(
                 customerRepository,
-                invoiceRepository,
-                new SequenceGeneratorService(null)
+                invoiceRepository
         );
 
         CustomerProfileResponse response = customerService.getCustomerProfile("CUS-000001");
@@ -79,7 +76,6 @@ class CustomerServiceTest {
         Customer customer = new Customer();
         customer.setId("mongo-id");
         customer.setCustomerId("CUS-000001");
-        customer.setExistingCustomerId("OLD-001");
         customer.setConnectionId("CONN-001");
         customer.setName("Test Customer");
         customer.setPhoneNumber("9999999999");
