@@ -1,0 +1,12 @@
+.DS_Store
+
+.idea/
+*.iml
+.vscode/
+
+*.log
+
+target/
+uploads/
+storage/
+*.jar

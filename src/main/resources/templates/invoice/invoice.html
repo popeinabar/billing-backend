@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="'Invoice ' + ${invoice.invoiceNumber}">Invoice</title>
+    <style>
+        @page { size: A4; margin: 0; }
+
+        * { margin:0; padding:0; box-sizing:border-box; }
+
+        body {
+            font-family: DejaVu Sans, Arial, sans-serif;
+            font-size: 12px;
+            color: #1a1a1a;
+            background: #ffffff;
+        }
+
+        .page {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0;
+            display: block;
+        }
+
+        /* ── ACCENT BARS ─────────── */
+        .bar-top { height: 7px; background: #6b4fa0; }
+        .bar-bot { height: 7px; background: #6b4fa0; margin-top: 20px; }
+
+        .inner { padding: 12px 16px; }
+
+        /* ── TOP: TITLE + META + LOGO ── */
+        .top-wrap  { display: table; width: 100%; margin-bottom: 16px; }
+        .top-left  { display: table-cell; vertical-align: top; width: 65%; }
+        .top-right { display: table-cell; vertical-align: top; text-align: right; width: 35%; }
+
+        .invoice-title {
+            font-size: 26px;
+            font-weight: bold;
+            color: #6b4fa0;
+            margin-bottom: 10px;
+        }
+
+        .meta-table { border-collapse: collapse; font-size: 12px; }
+        .meta-table td { padding: 2px 10px 2px 0; vertical-align: top; }
+        .meta-table td.ml { font-weight: bold; color: #1a1a1a; }
+
+        .logo-placeholder {
+            display: inline-table;
+            width: 90px;
+            height: 70px;
+            border: 1.5px dashed #b0a0cc;
+        }
+        .logo-placeholder-inner {
+            display: table-cell;
+            vertical-align: middle;
+            text-align: center;
+            font-size: 10px;
+            color: #b0a0cc;
+            line-height: 1.5;
+        }
+
+        /* ── BILLED BY / BILLED TO ── */
+        .billed-wrap { display: table; width: 100%; margin-bottom: 16px; border-collapse: separate; border-spacing: 6px 0; }
+        .billed-cell {
+            display: table-cell;
+            width: 50%;
+            vertical-align: top;
+            background: #f0eafa;
+            border: 1px solid #cfc0e8;
+            padding: 10px 12px;
+        }
+
+        .billed-heading { font-size: 13px; font-weight: bold; color: #6b4fa0; margin-bottom: 5px; }
+        .billed-name    { font-size: 12px; font-weight: bold; color: #1a1a1a; margin-bottom: 4px; }
+        .billed-detail  { font-size: 11px; color: #444; line-height: 1.75; }
+        .billed-detail b { color: #1a1a1a; }
+
+        /* ── ITEMS TABLE ── */
+        .items-table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 0; table-layout: fixed; }
+        .items-table thead tr { background: #6b4fa0; color: #fff; }
+        .items-table thead th { padding: 7px 5px; text-align: left; font-size: 10px; font-weight: bold; overflow: hidden; }
+        .items-table thead th.r { text-align: right; }
+        .items-table thead th.c { text-align: center; }
+        .items-table tbody tr:nth-child(odd)  { background: #faf8ff; }
+        .items-table tbody tr:nth-child(even) { background: #f0eafa; }
+        .items-table tbody td { padding: 7px 5px; border-bottom: 1px solid #ddd0f0; vertical-align: middle; font-size: 10px; overflow: hidden; }
+        .items-table tbody td.r { text-align: right; }
+        .items-table tbody td.c { text-align: center; }
+
+        /* ── AMOUNT IN WORDS ── */
+        .words-bar {
+            background: #f0eafa;
+            border-top: 2px solid #6b4fa0;
+            border-bottom: 1px solid #cfc0e8;
+            padding: 6px 10px;
+            font-size: 11px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 16px;
+        }
+
+        /* ── BOTTOM: BANK (left) | QR (center) | TOTALS (right) ── */
+        .bottom-wrap   { display: table; width: 100%; margin-bottom: 16px; }
+        .bottom-bank   { display: table-cell; width: 38%; vertical-align: top; padding-right: 8px; }
+        .bottom-qr     { display: table-cell; width: 22%; vertical-align: top; padding-right: 8px; text-align: center; }
+        .bottom-right  { display: table-cell; width: 40%; vertical-align: top; }
+
+        .bank-box {
+            background: #f0eafa;
+            border: 1px solid #cfc0e8;
+            border-radius: 3px;
+            padding: 10px 12px;
+        }
+        .bank-heading { font-size: 12px; font-weight: bold; color: #6b4fa0; margin-bottom: 6px; }
+        .bank-table   { border-collapse: collapse; width: 100%; font-size: 11px; }
+        .bank-table td { padding: 2px 0; vertical-align: top; }
+        .bank-table td.bk { font-weight: bold; color: #333; width: 48%; }
+        .bank-table td.bv { color: #555; }
+
+        .qr-label { font-size: 11px; font-weight: bold; color: #6b4fa0; margin-bottom: 2px; }
+        .qr-sub   { font-size: 9px; color: #888; margin-bottom: 6px; line-height: 1.4; }
+        .qr-box   { display: inline-table; width: 90px; height: 90px; border: 1px solid #cfc0e8; }
+        .qr-box-inner { display: table-cell; vertical-align: middle; text-align: center; }
+        .qr-box-inner img { width: 88px; height: 88px; }
+        .qr-upi   { font-size: 10px; color: #555; margin-top: 4px; }
+
+        .totals-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .totals-table td { padding: 5px 8px; border-bottom: 1px solid #e0d8f0; }
+        .totals-table td.tl { color: #444; text-align: left; }
+        .totals-table td.tr { text-align: right; }
+        .totals-table tr.grand td {
+            font-size: 14px;
+            font-weight: bold;
+            border-top: 2px solid #6b4fa0;
+            border-bottom: none;
+            padding: 8px 8px;
+            color: #1a1a1a;
+        }
+
+        /* ── TERMS ── */
+        .terms-title { font-size: 13px; font-weight: bold; color: #6b4fa0; margin-bottom: 6px; }
+        .terms-list  { padding-left: 18px; }
+        .terms-list li { font-size: 11px; color: #444; line-height: 1.8; }
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <div class="bar-top"></div>
+    <div class="inner">
+
+        <!-- TITLE + META + LOGO -->
+        <div class="top-wrap">
+            <div class="top-left">
+                <div class="invoice-title">Invoice</div>
+                <table class="meta-table">
+                    <tr>
+                        <td class="ml">Invoice</td>
+                        <td th:text="${invoice.invoiceNumber}">INV-000001</td>
+                    </tr>
+                    <tr>
+                        <td class="ml">Date Due</td>
+                        <td th:text="${invoice.dueDate}">2026-08-10</td>
+                    </tr>
+                    <tr>
+                        <td class="ml">Date</td>
+                        <td th:text="${invoice.invoiceDate}">2026-07-30</td>
+                    </tr>
+                    <tr>
+                        <td class="ml">Customer ID</td>
+                        <td th:text="${invoice.customerId}">CUS-000001</td>
+                    </tr>
+                </table>
+            </div>
+            <div class="top-right">
+                <div th:if="${invoice.logoPath != null}">
+                    <img th:src="${invoice.logoPath}" alt="Company Logo" style="max-width:120px;max-height:70px;"/>
+                </div>
+                <div th:if="${invoice.logoPath == null}" class="logo-placeholder">
+                    <div class="logo-placeholder-inner">Company<br/>Logo</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BILLED BY / BILLED TO -->
+        <div class="billed-wrap">
+            <div class="billed-cell">
+                <div class="billed-heading">Billed By</div>
+                <div class="billed-name" th:text="${invoice.companyName}">Company Name</div>
+                <div class="billed-detail">
+                    <span th:text="${invoice.companyAddress}">Address</span><br/>
+                    <b>GSTIN:</b> <span th:text="${invoice.companyGstNumber}">GST No</span><br/>
+                    <b>PAN:</b> <span th:text="${invoice.companyPanNumber}">PAN No</span>
+                </div>
+            </div>
+            <div class="billed-cell">
+                <div class="billed-heading">Billed To</div>
+                <div class="billed-name" th:text="${invoice.customerName}">Customer Name</div>
+                <div class="billed-detail">
+                    <b>Customer ID:</b> <span th:text="${invoice.customerId}">CUS-000001</span><br/>
+                    <b>Address:</b> <span th:text="${invoice.customerAddress}">Address</span><br/>
+                    <b>Phone:</b> <span th:text="${invoice.customerPhoneNumber}">Phone</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ITEMS TABLE -->
+        <table class="items-table">
+            <thead>
+            <tr>
+                <th style="width:4%;">&#160;</th>
+                <th style="width:28%;">Item</th>
+                <th class="c" style="width:10%;">GST Rate</th>
+                <th class="c" style="width:8%;">Quantity</th>
+                <th class="r" style="width:10%;">Rate</th>
+                <th class="r" style="width:11%;">Amount</th>
+                <th class="r" style="width:10%;">CGST</th>
+                <th class="r" style="width:10%;">SGST</th>
+                <th class="r" style="width:9%;">Total</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <td class="c">1.</td>
+                <td>
+                    <span th:text="${invoice.connectionId}">CONN-001</span>
+                    (<span th:text="${invoice.billingPeriod}">Period</span>)<br/>
+                    <span style="font-size:9px;color:#888;" th:text="${invoice.internetSpeed}">100 Mbps</span>
+                </td>
+                <td class="c">18%</td>
+                <td class="c">1</td>
+                <td class="r">Rs.<span th:text="${invoice.baseAmount}">0.00</span></td>
+                <td class="r">Rs.<span th:text="${invoice.baseAmount}">0.00</span></td>
+                <td class="r">Rs.<span th:text="${invoice.cgstAmount}">0.00</span></td>
+                <td class="r">Rs.<span th:text="${invoice.sgstAmount}">0.00</span></td>
+                <td class="r">Rs.<span th:text="${invoice.finalAmount}">0</span></td>
+            </tr>
+            </tbody>
+        </table>
+
+        <!-- AMOUNT IN WORDS -->
+        <div class="words-bar">
+            Total (in words): <span th:text="${invoice.billingDescription}">Amount in words</span>
+        </div>
+
+        <!-- BANK | QR | TOTALS -->
+        <div class="bottom-wrap">
+            <div class="bottom-bank">
+                <div class="bank-box">
+                    <div class="bank-heading">Bank Details</div>
+                    <table class="bank-table">
+                        <tr>
+                            <td class="bk">Account Holder Name</td>
+                            <td class="bv" th:text="${invoice.accountHolderName}">Name</td>
+                        </tr>
+                        <tr>
+                            <td class="bk">Account Number</td>
+                            <td class="bv" th:text="${invoice.accountNumber}">000</td>
+                        </tr>
+                        <tr>
+                            <td class="bk">IFSC</td>
+                            <td class="bv" th:text="${invoice.ifscCode}">IFSC</td>
+                        </tr>
+                        <tr>
+                            <td class="bk">Account Type</td>
+                            <td class="bv">Current</td>
+                        </tr>
+                        <tr>
+                            <td class="bk">Bank</td>
+                            <td class="bv" th:text="${invoice.bankName}">Bank Name</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+            <div class="bottom-qr">
+                <div class="qr-label">UPI - Scan to Pay</div>
+                <div class="qr-sub">(Maximum of 1 Lakh can<br/>be transferred via UPI)</div>
+                <div th:if="${invoice.qrCodePath != null}" class="qr-box">
+                    <div class="qr-box-inner">
+                        <img th:src="${invoice.qrCodePath}" alt="QR Code" style="width:88px;height:88px;"/>
+                    </div>
+                </div>
+                <div th:if="${invoice.qrCodePath == null}" class="qr-box">
+                    <div class="qr-box-inner" style="font-size:9px;color:#aaa;vertical-align:middle;text-align:center;">No QR</div>
+                </div>
+                <div class="qr-upi" th:text="${invoice.upiId}">upi@id</div>
+            </div>
+            <div class="bottom-right">
+                <table class="totals-table">
+                    <tr>
+                        <td class="tl">Amount</td>
+                        <td class="tr">Rs.<span th:text="${invoice.baseAmount}">0.00</span></td>
+                    </tr>
+                    <tr>
+                        <td class="tl">SGST</td>
+                        <td class="tr">Rs.<span th:text="${invoice.sgstAmount}">0.00</span></td>
+                    </tr>
+                    <tr>
+                        <td class="tl">CGST</td>
+                        <td class="tr">Rs.<span th:text="${invoice.cgstAmount}">0.00</span></td>
+                    </tr>
+                    <tr>
+                        <td class="tl">Round off</td>
+                        <td class="tr">Rs.<span th:text="${invoice.roundOff}">0.00</span></td>
+                    </tr>
+                    <tr class="grand">
+                        <td class="tl">Total (INR)</td>
+                        <td class="tr">Rs.<span th:text="${invoice.finalAmount}">0</span></td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- TERMS AND CONDITIONS -->
+        <div class="terms-title">Terms and Conditions</div>
+        <ol class="terms-list">
+            <li>Please pay within 5 days from the date of invoice, overdue interest @ 14% will be charged on delayed payments.</li>
+            <li>Please quote invoice number when remitting funds.</li>
+            <li th:text="${invoice.termsAndConditions}">Additional terms and conditions.</li>
+            <li>Warranty: If link is terminated hardware included so warranty not applicable.</li>
+            <li>Payment Terms: Prepaid</li>
+        </ol>
+
+    </div>
+    <div class="bar-bot"></div>
+</div>
+</body>
+</html>
