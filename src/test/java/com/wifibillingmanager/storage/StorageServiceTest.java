@@ -95,15 +95,24 @@ class StorageServiceTest {
     }
 
     @Test
+    void acceptsImageAtSizeLimit() {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "logo.png", "image/png", new byte[10 * 1024 * 1024]
+        );
+
+        storageService.validate(file);
+    }
+
+    @Test
     void rejectsOversizedFile() {
-        byte[] bigContent = new byte[6 * 1024 * 1024];
+        byte[] bigContent = new byte[10 * 1024 * 1024 + 1];
         MockMultipartFile file = new MockMultipartFile(
                 "file", "logo.png", "image/png", bigContent
         );
 
         assertThatThrownBy(() -> storageService.saveImage(file, "logos", "company-logo"))
                 .isInstanceOf(InvalidFileException.class)
-                .hasMessageContaining("5 MB");
+                .hasMessageContaining("10 MB");
     }
 
     @Test

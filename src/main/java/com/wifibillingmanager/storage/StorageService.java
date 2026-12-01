@@ -19,7 +19,7 @@ public class StorageService {
             "image/png", "image/jpeg", "image/jpg"
     );
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("png", "jpg", "jpeg");
-    private static final long MAX_SIZE_BYTES = 5 * 1024 * 1024;
+    private static final long MAX_SIZE_BYTES = 10 * 1024 * 1024;
 
     private final String rootPath;
 
@@ -59,7 +59,7 @@ public class StorageService {
         }
 
         if (file.getSize() > MAX_SIZE_BYTES) {
-            throw new InvalidFileException("File size exceeds the 5 MB limit");
+            throw new InvalidFileException("File size exceeds the 10 MB limit");
         }
 
         String contentType = file.getContentType();
