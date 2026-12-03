@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,9 +23,19 @@ public class StorageService {
     private static final long MAX_SIZE_BYTES = 10 * 1024 * 1024;
 
     private final String rootPath;
+    private final String cloudinaryUrl;
 
-    public StorageService(@Value("${app.storage.path}") String rootPath) {
+    public StorageService(String rootPath) {
+        this(rootPath, "");
+    }
+
+    @Autowired
+    public StorageService(
+            @Value("${app.storage.path}") String rootPath,
+            @Value("${CLOUDINARY_URL:}") String cloudinaryUrl
+    ) {
         this.rootPath = rootPath;
+        this.cloudinaryUrl = cloudinaryUrl;
     }
 
     @PostConstruct
@@ -40,6 +51,9 @@ public class StorageService {
 
     public String saveImage(MultipartFile file, String subDir, String baseName) {
         validate(file);
+        if (!cloudinaryUrl.isBlank()) {
+            return CloudinaryImages.upload(cloudinaryUrl, file, subDir, baseName);
+        }
 
         String extension = extractExtension(file.getOriginalFilename());
         Path target = resolve(subDir).resolve(baseName + "." + extension);

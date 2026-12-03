@@ -8,6 +8,7 @@ import java.nio.file.Paths;
 
 import jakarta.validation.Valid;
 
+import com.wifibillingmanager.storage.CloudinaryImages;
 import com.wifibillingmanager.storage.InvalidFileException;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -69,6 +70,19 @@ public class CompanyController {
     @GetMapping("/image")
     public ResponseEntity<byte[]> serveImage(@RequestParam String path) {
         try {
+            if (CloudinaryImages.isDeliveryUrl(path)) {
+                var company = companyService.getCompany();
+                if (!path.equals(company.logoPath()) && !path.equals(company.qrCodePath())) {
+                    return ResponseEntity.notFound().build();
+                }
+                var image = CloudinaryImages.load(path);
+                if (image == null) {
+                    return ResponseEntity.notFound().build();
+                }
+                return ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(image.contentType()))
+                        .body(image.bytes());
+            }
             Path file = Paths.get(path).toAbsolutePath().normalize();
             if (!file.startsWith(storageRoot)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

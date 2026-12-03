@@ -1,6 +1,8 @@
 package com.wifibillingmanager.invoice.render;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.Base64;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.LocalDate;
@@ -14,6 +16,8 @@ import com.wifibillingmanager.company.CompanySnapshot;
 import com.wifibillingmanager.invoice.CustomerSnapshot;
 import com.wifibillingmanager.invoice.Invoice;
 import com.wifibillingmanager.invoice.InvoiceRepository;
+
+import com.wifibillingmanager.storage.CloudinaryImages;
 
 import org.springframework.stereotype.Service;
 import org.thymeleaf.context.Context;
@@ -167,6 +171,18 @@ public class InvoiceRenderService {
     private String imageUrl(String path, boolean forPdf) {
         if (path == null || path.isBlank()) {
             return null;
+        }
+        if (CloudinaryImages.isDeliveryUrl(path)) {
+            if (!forPdf) {
+                return path;
+            }
+            try {
+                var image = CloudinaryImages.load(path);
+                return image == null ? null : "data:" + image.contentType()
+                        + ";base64," + Base64.getEncoder().encodeToString(image.bytes());
+            } catch (IOException ex) {
+                return null;
+            }
         }
         java.nio.file.Path p = Paths.get(path);
         if (!Files.exists(p)) {

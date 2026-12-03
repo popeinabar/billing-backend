@@ -22,6 +22,9 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 class InvoiceRenderServiceTest {
 
+    private static final String LOGO_URL = "https://res.cloudinary.com/test-cloud/image/upload/v123/wifi-billing/logos/company-logo.png";
+    private static final String QR_URL = "https://res.cloudinary.com/test-cloud/image/upload/v123/wifi-billing/qr/company-qr.jpg";
+
     @Test
     void renderInvoiceHtmlUsesSnapshotsAndInvoiceAmounts() {
         CompanyRepository companyRepository = CompanyRepository.class.cast(Proxy.newProxyInstance(
@@ -51,6 +54,7 @@ class InvoiceRenderServiceTest {
         assertThat(html).contains("1000.00");
         assertThat(html).contains("90.00");
         assertThat(html).contains("1180");
+        assertThat(html).contains(LOGO_URL, QR_URL);
     }
 
     private SpringTemplateEngine templateEngine() {
@@ -90,6 +94,8 @@ class InvoiceRenderServiceTest {
     private CompanySnapshot companySnapshot() {
         CompanySnapshot snapshot = new CompanySnapshot();
         snapshot.setCompanyName("Net Speed Pvt Ltd");
+        snapshot.setLogoPath(LOGO_URL);
+        snapshot.setQrCodePath(QR_URL);
         return snapshot;
     }
 
