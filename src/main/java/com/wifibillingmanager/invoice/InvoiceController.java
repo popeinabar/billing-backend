@@ -86,7 +86,9 @@ public class InvoiceController {
     public ResponseEntity<GeneratePdfResponse> generatePdf(
             @PathVariable String invoiceNumber
     ) {
-        return ResponseEntity.ok(invoicePdfService.generatePdf(invoiceNumber));
+        // Older frontend builds call this endpoint before downloading.
+        invoiceService.getInvoiceByInvoiceNumber(invoiceNumber);
+        return ResponseEntity.ok(new GeneratePdfResponse(invoiceNumber, null));
     }
 
     @GetMapping("/{invoiceNumber}/download")

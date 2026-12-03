@@ -6,8 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -21,157 +19,37 @@ import com.wifibillingmanager.invoice.InvoiceRepository;
 import com.wifibillingmanager.invoice.render.InvoiceRenderService;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 class InvoicePdfServiceTest {
 
-    @TempDir
-    Path tempDir;
-
     @Test
-    void generatePdfCreatesPdfFileAndPersistsPdfPath() throws Exception {
+    void downloadGeneratesPdfWithoutSavingInvoiceOrReadingAnOldFile() {
         Invoice invoice = invoice();
-        InvoiceRepository invoiceRepository = invoiceRepository((proxy, method, args) -> {
+        invoice.setPdfPath("/missing/old-invoice.pdf");
+        InvoiceRepository repository = invoiceRepository((proxy, method, args) -> {
             if (method.getName().equals("findByInvoiceNumber")) {
                 return Optional.of(invoice);
             }
-            if (method.getName().equals("save")) {
-                return args[0];
-            }
-            return defaultValue(method.getReturnType());
+            throw new AssertionError("Unexpected invoice repository call: " + method.getName());
         });
+        InvoicePdfService service = new InvoicePdfService(renderService(repository));
 
-        InvoicePdfService pdfService = new InvoicePdfService(
-                renderService(invoiceRepository),
-                invoiceRepository,
-                tempDir.toString()
-        );
+        byte[] bytes = service.downloadPdf("NSPL-INV000001");
 
-        GeneratePdfResponse response = pdfService.generatePdf("NSPL-INV000001");
-
-        assertThat(response.invoiceNumber()).isEqualTo("NSPL-INV000001");
-        assertThat(response.pdfPath()).endsWith("NSPL-INV000001.pdf");
-        assertThat(Files.exists(Path.of(response.pdfPath()))).isTrue();
-        assertThat(Files.size(Path.of(response.pdfPath()))).isGreaterThan(0);
-        assertThat(invoice.getPdfPath()).isEqualTo(response.pdfPath());
+        assertThat(bytes).startsWith((byte) '%', (byte) 'P', (byte) 'D', (byte) 'F');
+        assertThat(invoice.getPdfPath()).isEqualTo("/missing/old-invoice.pdf");
     }
 
     @Test
-    void generatePdfOverwritesExistingPdfOnRegenerate() throws Exception {
-        Invoice invoice = invoice();
-        InvoiceRepository invoiceRepository = invoiceRepository((proxy, method, args) -> {
-            if (method.getName().equals("findByInvoiceNumber")) {
-                return Optional.of(invoice);
-            }
-            if (method.getName().equals("save")) {
-                return args[0];
-            }
-            return defaultValue(method.getReturnType());
-        });
+    void downloadThrowsWhenInvoiceNotFound() {
+        InvoicePdfService service = new InvoicePdfService(renderService(
+                invoiceRepository((proxy, method, args) -> Optional.empty())
+        ));
 
-        InvoicePdfService pdfService = new InvoicePdfService(
-                renderService(invoiceRepository),
-                invoiceRepository,
-                tempDir.toString()
-        );
-
-        GeneratePdfResponse first = pdfService.generatePdf("NSPL-INV000001");
-        long firstSize = Files.size(Path.of(first.pdfPath()));
-
-        GeneratePdfResponse second = pdfService.generatePdf("NSPL-INV000001");
-
-        assertThat(second.pdfPath()).isEqualTo(first.pdfPath());
-        assertThat(Files.size(Path.of(second.pdfPath()))).isEqualTo(firstSize);
-    }
-
-    @Test
-    void generatePdfThrowsWhenInvoiceNotFound() {
-        InvoiceRepository invoiceRepository = invoiceRepository((proxy, method, args) -> {
-            if (method.getName().equals("findByInvoiceNumber")) {
-                return Optional.empty();
-            }
-            return defaultValue(method.getReturnType());
-        });
-
-        InvoicePdfService pdfService = new InvoicePdfService(
-                renderService(invoiceRepository),
-                invoiceRepository,
-                tempDir.toString()
-        );
-
-        assertThatThrownBy(() -> pdfService.generatePdf("NSPL-INV999999"))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessageContaining("NSPL-INV999999");
-    }
-
-    @Test
-    void downloadPdfReturnsBytesAfterGeneration() {
-        Invoice invoice = invoice();
-        InvoiceRepository invoiceRepository = invoiceRepository((proxy, method, args) -> {
-            if (method.getName().equals("findByInvoiceNumber")) {
-                return Optional.of(invoice);
-            }
-            if (method.getName().equals("save")) {
-                return args[0];
-            }
-            return defaultValue(method.getReturnType());
-        });
-
-        InvoicePdfService pdfService = new InvoicePdfService(
-                renderService(invoiceRepository),
-                invoiceRepository,
-                tempDir.toString()
-        );
-
-        pdfService.generatePdf("NSPL-INV000001");
-
-        byte[] bytes = pdfService.downloadPdf("NSPL-INV000001");
-
-        assertThat(bytes).isNotEmpty();
-        assertThat(bytes[0]).isEqualTo((byte) '%');
-        assertThat(new String(bytes, 0, 4)).isEqualTo("%PDF");
-    }
-
-    @Test
-    void downloadPdfThrowsWhenPdfNotYetGenerated() {
-        Invoice invoice = invoice();
-        InvoiceRepository invoiceRepository = invoiceRepository((proxy, method, args) -> {
-            if (method.getName().equals("findByInvoiceNumber")) {
-                return Optional.of(invoice);
-            }
-            return defaultValue(method.getReturnType());
-        });
-
-        InvoicePdfService pdfService = new InvoicePdfService(
-                renderService(invoiceRepository),
-                invoiceRepository,
-                tempDir.toString()
-        );
-
-        assertThatThrownBy(() -> pdfService.downloadPdf("NSPL-INV000001"))
-                .isInstanceOf(ResourceNotFoundException.class)
-                .hasMessageContaining("PDF not yet generated");
-    }
-
-    @Test
-    void downloadPdfThrowsWhenInvoiceNotFound() {
-        InvoiceRepository invoiceRepository = invoiceRepository((proxy, method, args) -> {
-            if (method.getName().equals("findByInvoiceNumber")) {
-                return Optional.empty();
-            }
-            return defaultValue(method.getReturnType());
-        });
-
-        InvoicePdfService pdfService = new InvoicePdfService(
-                renderService(invoiceRepository),
-                invoiceRepository,
-                tempDir.toString()
-        );
-
-        assertThatThrownBy(() -> pdfService.downloadPdf("NSPL-INV999999"))
+        assertThatThrownBy(() -> service.downloadPdf("NSPL-INV999999"))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("NSPL-INV999999");
     }
@@ -228,21 +106,5 @@ class InvoicePdfServiceTest {
                 new Class<?>[]{InvoiceRepository.class},
                 invocationHandler
         ));
-    }
-
-    private Object defaultValue(Class<?> returnType) {
-        if (returnType.equals(boolean.class)) {
-            return false;
-        }
-        if (returnType.equals(long.class)) {
-            return 0L;
-        }
-        if (returnType.equals(Optional.class)) {
-            return Optional.empty();
-        }
-        if (returnType.equals(List.class)) {
-            return List.of();
-        }
-        return null;
     }
 }
